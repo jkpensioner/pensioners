@@ -110,7 +110,7 @@ def init_db():
             );
         ''')
         conn.commit()
-    print("✅ Database tables created")
+    print("Database tables created")
 
 def ensure_db_schema():
     """Keep existing databases aligned with the current schema."""
@@ -233,7 +233,7 @@ def import_from_excel():
         try:
             df = pd.read_excel(members_file, dtype=str)
             df = df.fillna('')
-            print(f"📊 Members columns: {list(df.columns)}")
+            print(f"Members columns: {list(df.columns)}")
             
             with get_db() as conn:
                 count = 0
@@ -306,9 +306,9 @@ def import_from_excel():
                     ''', (code, member_no, fpp_no, name, address, mobile, cell_no))
                     count += 1
                 conn.commit()
-            print(f"✅ Imported {count} members")
+                print(f"Imported {count} members")
         except Exception as e:
-            print(f"❌ Error importing members: {e}")
+            print(f"Error importing members: {e}")
             traceback.print_exc()
     
     # Import family protection
@@ -316,7 +316,7 @@ def import_from_excel():
         try:
             df = pd.read_excel(fpp_file, dtype=str)
             df = df.fillna('')
-            print(f"📊 Family Protection columns from {os.path.basename(fpp_file)}: {list(df.columns)}")
+            print(f"Family Protection columns from {os.path.basename(fpp_file)}: {list(df.columns)}")
             
             with get_db() as conn:
                 count = 0
@@ -365,9 +365,9 @@ def import_from_excel():
                     ''', (code, member_no, fpp_no, name, cell_no, address, dor, nomination, zone))
                     count += 1
                 conn.commit()
-            print(f"✅ Imported {count} family protection records")
+            print(f"Imported {count} family protection records")
         except Exception as e:
-            print(f"❌ Error importing family protection: {e}")
+            print(f"Error importing family protection: {e}")
             traceback.print_exc()
 
     sync_family_records_from_members()
@@ -375,7 +375,7 @@ def import_from_excel():
 
 # Initialize database on first run
 if not os.path.exists(DB_PATH):
-    print("📦 Creating new database...")
+    print("Creating new database...")
     init_db()
     ensure_db_schema()
     import_from_excel()
@@ -477,6 +477,13 @@ def mask_nomination(value):
     if not value or str(value).strip() in ["", "N/A", "NOT AVAILABLE"]:
         return "Nomination not Recorded"
     return "Nomination is Available"
+
+def normalize_numeric_text(value, width=None):
+    """Keep digits only and optionally left-pad with zeros."""
+    digits = ''.join(filter(str.isdigit, str(value or '').strip()))
+    if not digits:
+        return ""
+    return digits.zfill(width) if width else digits
 
 def merge_family_with_member_data(family_row, member_row):
     """Fill missing family-protection fields from members data when available."""
@@ -677,7 +684,7 @@ def submit_membership():
         return jsonify({'success': True, 'message': 'APPLICATION SUBMITTED SUCCESSFULLY!', 
                        'application_id': application_id})
     except Exception as e:
-        print(f"❌ ERROR: {str(e)}")
+        print(f"ERROR: {str(e)}")
         return jsonify({'success': False, 'message': f'SERVER ERROR: {str(e)}'}), 500
 
 @app.route("/search")
@@ -714,16 +721,46 @@ def search():
             row = cur.fetchone()
             
             if not row:
-                return jsonify({"status": "not found", "query": query})
-            
-            raw_member = dict(row)
-            code = raw_member.get('CODE_NO')
-            cur.execute('SELECT * FROM family_protection WHERE CODE_NO = ? LIMIT 1', (code,))
-            family_row = cur.fetchone()
-            member = merge_member_with_family_data(raw_member, family_row)
-            code = member.get('CODE_NO')
+                cur.execute('''
+                    SELECT * FROM family_protection
+                    WHERE CODE_NO = ?
+                       OR CODE_NO LIKE ?
+                       OR MEMBER_NO = ?
+                       OR MEMBER_NO LIKE ?
+                       OR FPP_NO = ?
+                       OR FPP_NO LIKE ?
+                       OR NAME LIKE ?
+                    LIMIT 1
+                ''', (
+                    normalized_code,
+                    f"%{query}%",
+                    normalized_code,
+                    f"%{query}%",
+                    normalized_code,
+                    f"%{query}%",
+                    f"%{query}%"
+                ))
+                family_row = cur.fetchone()
+                if not family_row:
+                    return jsonify({"status": "not found", "query": query})
+
+                raw_member = {}
+                member = dict(family_row)
+                code = member.get('CODE_NO')
+            else:
+                raw_member = dict(row)
+                code = raw_member.get('CODE_NO')
+                cur.execute('SELECT * FROM family_protection WHERE CODE_NO = ? LIMIT 1', (code,))
+                family_row = cur.fetchone()
+                member = merge_member_with_family_data(raw_member, family_row)
+                code = member.get('CODE_NO')
+
             photo = find_photo(code)
-            mobile_contact = member.get('MOBILE') or 'NOT AVAILABLE'
+            retirement_date = member.get('RETIREMENT_DATE')
+            if not retirement_date and member.get('DOR'):
+                retirement_date = format_date_mmm_yyyy(member.get('DOR'))
+
+            mobile_contact = member.get('MOBILE') or member.get('CELL_NO') or 'NOT AVAILABLE'
             best_contact = member.get('CELL_NO') or member.get('MOBILE') or 'NOT AVAILABLE'
             
             return jsonify({
@@ -735,13 +772,13 @@ def search():
                 "cell_no": best_contact,
                 "member no": member.get('MEMBER_NO', 'NOT AVAILABLE'),
                 "fpp_no": member.get('FPP_NO', 'NOT AVAILABLE'),
-                "retirement_date": member.get('RETIREMENT_DATE', 'N/A'),
+                "retirement_date": retirement_date or 'N/A',
                 "zone": member.get('ZONE', 'N/A'),
                 "photo": f"/static/photos/{photo}" if photo else None,
                 "total_found": 1
             })
     except Exception as e:
-        print(f"❌ ERROR IN SEARCH: {str(e)}")
+        print(f"ERROR IN SEARCH: {str(e)}")
         traceback.print_exc()
         return jsonify({"status": "error", "message": "SERVER ERROR OCCURRED"}), 500
 
@@ -873,7 +910,7 @@ def logout():
 # ==================== GALLERY ROUTES ====================
 @app.route("/gallery")
 def photo_gallery():
-    return redirect("/static/gallery_view.html")
+    return render_template("gallery.html")
 
 @app.route("/api/gallery/photos")
 def get_gallery_photos():
@@ -931,11 +968,11 @@ def delete_gallery_photo(filename):
 
 @app.route("/contact")
 def contact():
-    return render_template("placeholder.html", page_name="CONTACT")
+    return render_template("contact.html")
 
 @app.route("/trust-members")
 def trust_members():
-    return render_template("placeholder.html", page_name="TRUST MEMBERS")
+    return render_template("trust_members.html")
 
 @app.route("/error")
 def error():
@@ -1379,16 +1416,17 @@ def add_family_member():
     message = None
     
     if request.method == "POST":
-        code_no = request.form.get("code_no", "").strip()
-        member_no = request.form.get("member_no", "").strip()
-        fpp_no = request.form.get("fpp_no", "").strip()
+        code_no = normalize_numeric_text(request.form.get("code_no", ""), width=6)
+        member_no = normalize_numeric_text(request.form.get("member_no", ""), width=6)
+        fpp_no = normalize_numeric_text(request.form.get("fpp_no", ""), width=6)
         name = request.form.get("name", "").upper()
-        cell_no = request.form.get("cell_no", "")
+        cell_no = normalize_numeric_text(request.form.get("cell_no", ""))
         address = request.form.get("address", "").upper()
         zone = request.form.get("zone", "").upper()
         raw_dor = request.form.get("dor", "").strip()
         dor = normalize_dor_mm_yy(raw_dor)
-        
+        nomination = request.form.get("nomination", "").strip().upper()
+
         conn = get_db()
         cur = conn.cursor()
         
@@ -1398,14 +1436,16 @@ def add_family_member():
         
         if existing:
             error = f"Family member with code {code_no} already exists!"
+        elif not code_no or not name:
+            error = "Code No and Name are required."
         elif raw_dor and dor is None:
             error = "Date of Retirement must be in MM-YY format, for example 04-96."
         else:
             try:
                 cur.execute("""
-                    INSERT INTO family_protection (CODE_NO, MEMBER_NO, FPP_NO, NAME, CELL_NO, ADDRESS, DOR, ZONE)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (code_no, member_no, fpp_no, name, cell_no, address, dor, zone))
+                    INSERT INTO family_protection (CODE_NO, MEMBER_NO, FPP_NO, NAME, CELL_NO, ADDRESS, DOR, NOMINATION, ZONE)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (code_no, member_no, fpp_no, name, cell_no, address, dor, nomination, zone))
                 conn.commit()
                 message = f"Family member {name} ({code_no}) added successfully!"
             except Exception as e:
@@ -1441,9 +1481,10 @@ def edit_family_member(code):
     cur = conn.cursor()
     
     if request.method == "POST":
-        fpp_no = request.form.get("fpp_no", "").strip()
+        member_no = normalize_numeric_text(request.form.get("member_no", ""), width=6)
+        fpp_no = normalize_numeric_text(request.form.get("fpp_no", ""), width=6)
         name = request.form.get("name", "").upper()
-        cell_no = request.form.get("cell_no", "").strip()
+        cell_no = normalize_numeric_text(request.form.get("cell_no", ""))
         address = request.form.get("address", "").upper()
         zone = request.form.get("zone", "").upper()
         raw_dor = request.form.get("dor", "").strip()
@@ -1454,6 +1495,7 @@ def edit_family_member(code):
             conn.close()
             family = {
                 'CODE_NO': code,
+                'MEMBER_NO': member_no,
                 'FPP_NO': fpp_no,
                 'NAME': name,
                 'CELL_NO': cell_no,
@@ -1470,9 +1512,9 @@ def edit_family_member(code):
         
         cur.execute("""
             UPDATE family_protection
-            SET FPP_NO=?, NAME=?, CELL_NO=?, ADDRESS=?, ZONE=?, DOR=?, NOMINATION=?
+            SET MEMBER_NO=?, FPP_NO=?, NAME=?, CELL_NO=?, ADDRESS=?, ZONE=?, DOR=?, NOMINATION=?
             WHERE CODE_NO=?
-        """, (fpp_no, name, cell_no, address, zone, dor, nomination, code))
+        """, (member_no, fpp_no, name, cell_no, address, zone, dor, nomination, code))
         conn.commit()
         conn.close()
         return redirect(url_for("admin_family_members"))
@@ -1486,6 +1528,7 @@ def edit_family_member(code):
     
     family = {
         'CODE_NO': row['CODE_NO'],
+        'MEMBER_NO': row['MEMBER_NO'],
         'FPP_NO': row['FPP_NO'],
         'NAME': row['NAME'],
         'CELL_NO': row['CELL_NO'],
@@ -1500,7 +1543,7 @@ def edit_family_member(code):
 
 if __name__ == "__main__":
     print("\n" + "=" * 60)
-    print("🚀 JK BANK PENSIONERS APP (SQLite Version)")
+    print("JK BANK PENSIONERS APP (SQLite Version)")
     print("=" * 60)
 
     with get_db() as conn:
@@ -1509,8 +1552,8 @@ if __name__ == "__main__":
         members = cur.fetchone()[0]
         cur.execute("SELECT COUNT(*) FROM family_protection")
         family = cur.fetchone()[0]
-        print(f"📊 Members: {members}")
-        print(f"📊 Family Protection: {family}")
+        print(f"Members: {members}")
+        print(f"Family Protection: {family}")
 
     print("=" * 60 + "\n")
     app.run(debug=False)

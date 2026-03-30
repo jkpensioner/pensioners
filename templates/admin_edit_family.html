@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Family Protection Member{% endblock %}
+
+{% block extra_css %}
+<style>
+    .admin-form-card {
+        background: #000080;
+        border: 2px solid #FFD700;
+        border-radius: 20px;
+        padding: 32px;
+        max-width: 760px;
+        margin: 0 auto;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+    }
+
+    .admin-form-card h2 {
+        color: white;
+        text-align: center;
+        margin-bottom: 10px;
+    }
+
+    .admin-form-card p {
+        color: #FFD700;
+        text-align: center;
+        margin-bottom: 24px;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .form-field {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .form-field.full-width {
+        grid-column: 1 / -1;
+    }
+
+    .form-field label {
+        color: #FFD700;
+        font-weight: 600;
+    }
+
+    .form-field input,
+    .form-field textarea {
+        width: 100%;
+        padding: 12px 14px;
+        background: #000066;
+        border: 1px solid #FFD700;
+        color: white;
+        border-radius: 8px;
+        font-size: 16px;
+    }
+
+    .form-field input[readonly] {
+        opacity: 0.8;
+        cursor: not-allowed;
+    }
+
+    .form-field textarea {
+        min-height: 110px;
+        resize: vertical;
+    }
+
+    .alert-box {
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 18px;
+        font-weight: 600;
+    }
+
+    .alert-error {
+        background: #7a1111;
+        color: white;
+    }
+
+    .actions {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        margin-top: 28px;
+        flex-wrap: wrap;
+    }
+
+    .button-link,
+    .button-submit {
+        border: none;
+        border-radius: 8px;
+        padding: 12px 22px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        font-size: 16px;
+    }
+
+    .button-submit {
+        background: #FFD700;
+        color: #000080;
+    }
+
+    .button-link {
+        background: #8B0000;
+        color: white;
+    }
+
+    @media (max-width: 768px) {
+        .admin-form-card {
+            padding: 22px 18px;
+        }
+
+        .form-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .admin-form-card h2 {
+            font-size: 1.5rem;
+        }
+
+        .button-link,
+        .button-submit {
+            width: 100%;
+            text-align: center;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="admin-form-card">
+    <h2>Edit Family Protection Member</h2>
+    <p>Keep DOR in MM-YY format, for example 04-96.</p>
+
+    {% if error %}
+    <div class="alert-box alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST">
+        <div class="form-grid">
+            <div class="form-field">
+                <label for="code_no">Code No</label>
+                <input id="code_no" type="text" value="{{ family.CODE_NO }}" readonly>
+            </div>
+
+            <div class="form-field">
+                <label for="member_no">Member No</label>
+                <input id="member_no" name="member_no" type="text" maxlength="6" inputmode="numeric" pattern="[0-9]{0,6}" value="{{ family.MEMBER_NO or '' }}">
+            </div>
+
+            <div class="form-field">
+                <label for="fpp_no">FPP No</label>
+                <input id="fpp_no" name="fpp_no" type="text" maxlength="6" inputmode="numeric" pattern="[0-9]{0,6}" value="{{ family.FPP_NO or '' }}">
+            </div>
+
+            <div class="form-field">
+                <label for="cell_no">Cell No</label>
+                <input id="cell_no" name="cell_no" type="text" maxlength="10" inputmode="numeric" pattern="[0-9]{0,10}" value="{{ family.CELL_NO or '' }}">
+            </div>
+
+            <div class="form-field full-width">
+                <label for="name">Name</label>
+                <input id="name" name="name" type="text" value="{{ family.NAME or '' }}" required>
+            </div>
+
+            <div class="form-field full-width">
+                <label for="address">Address</label>
+                <textarea id="address" name="address">{{ family.ADDRESS or '' }}</textarea>
+            </div>
+
+            <div class="form-field">
+                <label for="zone">Zone</label>
+                <input id="zone" name="zone" type="text" value="{{ family.ZONE or '' }}">
+            </div>
+
+            <div class="form-field">
+                <label for="dor">DOR (MM-YY)</label>
+                <input id="dor" name="dor" type="text" placeholder="04-96" pattern="(0[1-9]|1[0-2])-[0-9]{2}" value="{{ family.DOR or '' }}">
+            </div>
+
+            <div class="form-field full-width">
+                <label for="nomination">Nomination</label>
+                <textarea id="nomination" name="nomination">{{ family.NOMINATION or '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="button-submit" type="submit">Update Family Member</button>
+            <a class="button-link" href="{{ url_for('admin_family_members') }}">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

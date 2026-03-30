@@ -2,52 +2,160 @@
 
 {% block title %}Manage Family Protection Members{% endblock %}
 
+{% block extra_css %}
+<style>
+    .family-admin-card {
+        background: #000080;
+        padding: 32px;
+        border-radius: 20px;
+        border: 2px solid #FFD700;
+    }
+
+    .family-admin-card h2 {
+        color: white;
+        text-align: center;
+        margin-bottom: 24px;
+    }
+
+    .family-admin-actions {
+        text-align: center;
+        margin-bottom: 24px;
+    }
+
+    .family-admin-actions a,
+    .family-action-link,
+    .family-delete-link {
+        text-decoration: none;
+        border-radius: 6px;
+        padding: 8px 14px;
+        display: inline-block;
+        font-weight: 700;
+    }
+
+    .family-admin-actions a,
+    .family-action-link,
+    .family-back-link {
+        background: #FFD700;
+        color: #000080;
+    }
+
+    .family-delete-link {
+        background: #8B0000;
+        color: white;
+    }
+
+    .family-table-wrap {
+        overflow-x: auto;
+    }
+
+    .family-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #000066;
+    }
+
+    .family-table th,
+    .family-table td {
+        padding: 12px;
+    }
+
+    .family-table thead tr {
+        background: #FFD700;
+        color: #000080;
+    }
+
+    .family-table tbody tr {
+        border-bottom: 1px solid #FFD700;
+    }
+
+    .family-table tbody td {
+        color: white;
+    }
+
+    .family-table td:last-child {
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .family-table td:last-child a {
+        margin: 4px;
+    }
+
+    .family-admin-footer {
+        text-align: center;
+        margin-top: 24px;
+    }
+
+    .family-back-link {
+        text-decoration: none;
+        border-radius: 6px;
+        padding: 10px 18px;
+        display: inline-block;
+        font-weight: 700;
+    }
+
+    @media (max-width: 768px) {
+        .family-admin-card {
+            padding: 22px 14px;
+        }
+
+        .family-admin-card h2 {
+            font-size: 1.5rem;
+        }
+
+        .family-table th,
+        .family-table td {
+            padding: 10px 8px;
+            font-size: 14px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div style="background-color: #000080; padding: 40px; border-radius: 20px; border: 2px solid #FFD700;">
-    <h2 style="color: white; text-align: center;">Family Protection Members</h2>
-    
-    <div style="text-align: center; margin-bottom: 30px;">
-        <a href="/admin/add-family-member" style="background: #FFD700; color: #000080; padding: 10px 20px; border-radius: 5px; text-decoration: none;">
-            ➕ Add Family Protection Member
-        </a>
+<div class="family-admin-card">
+    <h2>Family Protection Members</h2>
+
+    <div class="family-admin-actions">
+        <a href="{{ url_for('add_family_member') }}">+ Add Family Protection Member</a>
     </div>
-    
-    <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; background: #000066;">
+
+    <div class="family-table-wrap">
+        <table class="family-table">
             <thead>
-                <tr style="background: #FFD700; color: #000080;">
-                    <th style="padding: 12px;">Code No</th>
-                    <th style="padding: 12px;">Member No</th>
-                    <th style="padding: 12px;">FPP No</th>
-                    <th style="padding: 12px;">Name</th>
-                    <th style="padding: 12px;">Cell No</th>
-                    <th style="padding: 12px;">Zone</th>
-                    <th style="padding: 12px;">DOR</th>
-                    <th style="padding: 12px;">Actions</th>
+                <tr>
+                    <th>Code No</th>
+                    <th>Member No</th>
+                    <th>FPP No</th>
+                    <th>Name</th>
+                    <th>Cell No</th>
+                    <th>Zone</th>
+                    <th>DOR</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for member in members %}
-                <tr style="border-bottom: 1px solid #FFD700;">
-                    <td style="padding: 12px; color: white;">{{ member.CODE_NO }}</td>
-                    <td style="padding: 12px; color: white;">{{ member.MEMBER_NO }}</td>
-                    <td style="padding: 12px; color: white;">{{ member.FPP_NO }}</td>
-                    <td style="padding: 12px; color: white;">{{ member.NAME }}</td>
-                    <td style="padding: 12px; color: white;">{{ member.CELL_NO }}</td>
-                    <td style="padding: 12px; color: white;">{{ member.ZONE }}</td>
-                    <td style="padding: 12px; color: white;">{{ member.DOR }}</td>
-                    <td style="padding: 12px; text-align: center;">
-                        <a href="/admin/edit-family/{{ member.CODE_NO }}" style="background: #FFD700; color: #000080; padding: 5px 10px; border-radius: 5px; text-decoration: none;">Edit</a>
-                        <a href="/admin/delete-family/{{ member.CODE_NO }}" onclick="return confirm('Delete this family protection member?')" style="background: #8B0000; color: white; padding: 5px 10px; border-radius: 5px; text-decoration: none;">Delete</a>
+                <tr>
+                    <td>{{ member.CODE_NO }}</td>
+                    <td>{{ member.MEMBER_NO }}</td>
+                    <td>{{ member.FPP_NO }}</td>
+                    <td>{{ member.NAME }}</td>
+                    <td>{{ member.CELL_NO }}</td>
+                    <td>{{ member.ZONE }}</td>
+                    <td>{{ member.DOR }}</td>
+                    <td>
+                        <a class="family-action-link" href="/admin/edit-family/{{ member.CODE_NO }}">Edit</a>
+                        <a class="family-delete-link" href="/admin/delete-family/{{ member.CODE_NO }}" onclick="return confirm('Delete this family protection member?')">Delete</a>
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    
-    <div style="text-align: center; margin-top: 30px;">
-        <a href="/admin/dashboard" style="background: #FFD700; color: #000080; padding: 10px 20px; border-radius: 5px; text-decoration: none;">Back to Dashboard</a>
+
+    <div class="family-admin-footer">
+        <a class="family-back-link" href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
     </div>
 </div>
 {% endblock %}
